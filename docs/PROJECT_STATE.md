@@ -41,9 +41,10 @@
 
 ## Next 3 actions
 
-1. `SETUP-ANDROID-001`: Push starter docs to existing PUBLIC repository, record first commit SHA.
-2. `DES-ANDROID-001`: Review existing Codex designs (do not regenerate), track required corrections; record approved design link and export versions.
-3. `AND-001`: Create an Android Studio Kotlin + Jetpack Compose project; first build with proof and educational explanation.
+1. SETUP-ANDROID-002: Update project state and session log.
+   Review changes through Pull Request #1 (issue reference).
+2. DES-ANDROID-001: Review and approve Codex UI/UX designs.
+3. AND-001: Create Android Studio project and verify first build.
 
 ## Update rule before every handoff
 
