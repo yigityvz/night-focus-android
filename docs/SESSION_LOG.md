@@ -45,3 +45,20 @@ Append only. Each log entry contains outcome, issue, branch, commits/PRs, tests,
 - What I learned:
 - Blockers:
 - Next one action:
+
+---
+
+## 2026-12-22 — Preparation v2.0
+
+- Working agreement and Android roadmap approved.
+- Preparation branch: docs/preparation-v2
+- Last verified pre-preparation commit: dc09dd4
+- Previous setup issue #1: CLOSED
+- Previous setup PR #2: MERGED
+- Project state and handoff instructions updated.
+- Roadmap PDF archived outside the repository.
+- Native Android development remains deferred.
+- No application code or successful build verified.
+- No development subphase marked as completed.
+- Development entry point: A00.1.
+- Next: finish preparation PR and prioritize iOS.
