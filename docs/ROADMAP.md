@@ -1,293 +1,523 @@
-# NIGHT FOCUS | Android Native Geliştirme İş Planı
+# NIGHT FOCUS
 
-**Sürüm:** 1.1 · **Tarih:** 27.11.2026 · **Durum:** Planlandı, geliştirme başlamadı
-**Stack:** Kotlin, Jetpack Compose, Coroutines/Flow, ViewModel, Hilt (uygun olduğunda), DataStore/Room, UsageStatsManager, AlarmManager, Android lifecycle, JUnit / Compose UI Test, Gradle, Google Play
-**Bağımlılık:** `WORKING_AGREEMENT.md`, `DESIGN_HANDOFF.md`, `PROJECT_STATE.md`
+## Android geliştirme yol haritası
 
-## 1. Android'in gerçek teknik ve politika sınırları
+Kotlin • Jetpack Compose • Google Play
 
-Android'in `UsageStatsManager` servisi, kullanıcı 'Usage Access' özel iznini verdiyse belirli kullanım olaylarını raporlayabilir; **tek başına uygulama engellemez**. Teknik olarak `AccessibilityService` ile ön plandaki uygulama değişimlerini algılayıp kullanıcının izin verdiği kapsamda engelleme UX'i araştırılabilir; ancak Android geliştirici dokümanları erişilebilirlik servislerinin amaç kullanımını sınırlar ve Google Play özel bildirim, açık rıza, bildirime uygun kullanım ve mağaza beyanı ister. **Teknik POC başarısı = Play yayın onayı değildir.** Play politikasıyla uyumlu kullanım teyit edilmeden bu yönteme bağlanmayacağız.
+NF-ANDROID-ROADMAP / v2.0 / 22 Aralık 2026
 
-`QUERY_ALL_PACKAGES` geniş paket görünürlüğü izni varsayılan değildir; gerekmiyorsa kullanılmaz, minimum görünürlük ve `<queries>` tercih edilir. `Usage Access` özel erişim, bildirim izni ve varsa diğer izinler ihtiyaç anında açıklanır; sistem ayarları kullanıcı tarafından etkinleştirilir. Android 14+ cihazlarda `SCHEDULE_EXACT_ALARM` çoğu yeni kurulumda varsayılan kapalıdır; **WorkManager periyodik işleri tam dakika garantisi vermez**. Saat hassasiyeti ve izin ihtiyacı bir spike ile ölçülecek.
+Çalışma Kuralları v2.0 ile uyumlu plan. Amaç: yayınlanabilir native Android ürünü ve mülakatlarda açıklanabilir mühendislik deneyimi. Bu belge ilerleme kanıtı değil, yapılacak işler rehberidir.
 
-Android normal consumer app'i cihazı OS seviyesinde kilitleyen 'device owner' kabul edilmez. Tam ekran 'çıkılamaz' overlay, sistem ayarlarını engelleme, acil çağrı veya alarmı önleme, izin iptaline müdahale yasaktır. İsteğe bağlı minimal launcher yalnız ileride ayrı kapsam olabilir; enforce edilmiş kilit sayılmaz.
+### Faz haritası
 
-**Google Play (26.11.2026):** Yeni uygulamalar için hedef API 36 veya üzeri gereklidir. 13 Kasım 2023 sonrası açılan kişisel Play geliştirici hesaplarında belirli üretim erişimi öncesi en az 12 test kullanıcısının 14 gün kesintisiz opt-in olduğu kapalı test şartı uygulanmaktadır; hesap durumuna göre kontrol edilecek.
+A00  |  Geliştirme ortamı ve Kotlin temelleri  ·  s. 3
 
-## 2. Mimari ve öğrenme yöntemi
+A01  |  Teknik fizibilite ve politika kapısı  ·  s. 4
 
-**Başlangıç mimarisi:** Feature-first paketleme, MVVM + unidirectional state; domain (mode, policy, schedule), data (persistence), platform adapters (usage permission, event observer, enforcement, scheduler), UI (Compose). Hilt ancak nesne bağımlılıkları gerçek karmaşıklık oluşturduğunda eklenir. Flow/StateFlow UI durumunu yönetir, coroutine lifecycle farkı öğretilir.
+A02  |  Ürün kapsamı ve ortak UI/UX  ·  s. 5
 
-```
-app/src/main/java/.../nightfocus/
-  app/
-  core/{designsystem,model,time,logging}
-  feature/{onboarding,home,routine,mode,commitment,history,settings}
-  domain/{model,policy,usecase,repository}
-  data/{local,repository}
-  platform/{permissions,usage,enforcement,scheduling,boot}
-app/src/test/
-app/src/androidTest/
-```
+A03  |  Mimari ve uygulama iskeleti  ·  s. 6
 
-**Öğretme sözleşmesi:** Her yeni konu önce örnekle (Kotlin `val/var`, null safety, data class, sealed interface, suspend, coroutine, Flow, Compose recomposition, lifecycle, permissions, Gradle, adb). Sonra neden ihtiyaç var, gerçek kod, el ile test, otomatik test, issue/PR ve kullanıcının kendi özetini iste. 'Sadece kopyala/yapıştır' yöntemi yok. Windows PowerShell ve macOS Terminal komutları doğru yerde ayrı verilir.
+A04  |  Yerel veri ve gece planlama  ·  s. 7
 
-## 3. Faz ve bağımlılık haritası
+A05  |  İzinler ve kısıtlama motoru  ·  s. 8
 
-| Faz | Başlık | Önkoşul | Çıkış kanıtı |
-|---|---|---|---|
-| A00 | Android Studio + GitHub | G0 | Basit Compose app build / PR |
-| A01 | Engelleme & Play politika spike | A00 | Teknik + politika feasibility belgesi |
-| A02 | UI iskeleti / ortak tasarım | G3, A01 | Navigasyon, theme smoke |
-| A03 | Domain gece planlama | A02 | Tarih / tekrar unit tests |
-| A04 | İzin akışı / uygulama seçimi | A03 | Usage Access / listed apps kanıtı |
-| A05 | Event gözlemi / sınırlama POC | A04 | Gerçek cihaz behavior / policy kararı |
-| A06 | Planlama / reboot / Doze | A05 | Time & recovery matrisi |
-| A07 | Modlar / taahhüt / erken çıkış | A06 | Kayıt ve güvenli çıkış testi |
-| A08 | Kalıcı veri / geçmiş | A07 | Migration, data deletion testi |
-| A09 | Otomasyon / performans | A08 | CI + Espresso/Compose UI |
-| A10 | Play internal/closed beta | A09 | Testers / review / feedback |
-| A11 | Production submission | A10 | Review sonucu / release |
-| A12 | Yayın sonrası bakım | A11 | Release cadence / hotfix |
+A06  |  Native kullanıcı ekranları  ·  s. 9
 
-A01 'policy go / no-go' kararı olumsuzsa yüksek eforlu enforcement ve Katı Mod tasarımına devam edilmeyecek; ürünün daha sınırlı, dürüst bir varyantı değerlendirilecek.
+A07  |  Erken çıkış ve istatistikler  ·  s. 10
 
-## A00 — Android Studio, Gradle, Git ve ilk Compose ekranı
+A08  |  Test, kalite ve otomasyon  ·  s. 11
 
-**Amaç:** Uzun aradan sonra Android geliştirme ortamı ve araç akışını yeniden kurmak.
+A09  |  Google Play dağıtım ve beta  ·  s. 12
 
-**Uygulama:** Android Studio/SDK/jdk/simulator kontrolü; Android 16 API 36 target; minimal Compose projesi; Gradle version catalog, build variants, .gitignore; emulator + fiziksel cihaz temel smoke; `adb devices`, Logcat, Run/Debug.
+A10  |  Google Play canlı yayın ve bakım  ·  s. 13
 
-**Öğren:** Activity, Compose entry, Gradle sync, applicationId, minSdk / targetSdk farkı, Git commit-push, branch ve PR.
+## Çalışma protokolü
 
-**Test:** `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`), basit emulator launch, fiziksel cihaz bağlantısı.
+### Her mesaj
 
-**GitHub:** `AND-001`, `feat/android-foundation`, ilk Android PR, build log.
+Aktif faz/alt faz → tek hedef → kavram ve gerekçe → kesin dosya/komut → beklenen çıktı → doğrulama. Kod İngilizce, açıklama Türkçe. Kullanıcı kodu yazar; Codex yalnız tasarım için.
 
-**Kabul:** Temiz clone'dan projenin açılıp derlenmesi tekrarlanabilir, çalışma ortamı README'de.
+### Alt faz kapanışı
 
-## A01 — Platform kısıtları + Google Play uygunluk spike (kritik kapı)
+Yerel test ve PROJECT_STATE güncellemesi. Gerektiğinde local commit; push/PR yok. Yeni sohbet için yerel diff ve son test sonucunu aktar.
 
-**Amaç:** Android engellemeyi gerçek bir yayın planına dönüştürüp dönüştüremeyeceğimizi erkenden öğrenmek.
+### Ana faz kapanışı
 
-**Uygulama:** `UsageStatsManager` üzerinden usage access kontrolü; seçilen uygulama foreground olaylarının sınırlı ve izinli gözlemi; `AccessibilityService` olası akışının yalnız prototipte sınanması; Google Play'in core-purpose, Accessibility ve user-data policy şartlarını ayrı yazılı inceleme; geniş paket görünürlüğünün gerekip gerekmediğini test et; alternatifi değerlendir.
+Faz başında Issue ve branch; sonunda kabul kriterleri, test, PROJECT_STATE, SESSION_LOG, DECISIONS ve LEARNING_LOG; commit/push, PR inceleme, merge ve main doğrulama. Merge öncesi READY_FOR_REVIEW, kanıt ve merge sonrası DONE. Faz başına 2–4 mülakat sorusu ve güçlü cevap noktaları kaydet.
 
-**Öğren:** Special app access, AccessibilityService service lifecycle, Play policies, package visibility ve permission disclosure.
+### Durum etiketleri
 
-**Test:** Kullanıcı izin vermezse / geri alırsa; Instagram benzeri test uygulaması açılırsa; home, recents, sistem ayarları, call/alarm davranışı; cihaz / OS bilgisi, latency, servis durumu. AccessibilityService kullanımı hiçbir noktada kullanıcıdan gizli olamaz.
+NOT_STARTED / IN_PROGRESS / BLOCKED / READY_FOR_REVIEW / DONE / DEFERRED. Engel varsa neden ve tek sonraki eylem yaz. Yüzde uydurma.
 
-**GitHub:** `spike/android-enforcement-policy`, `POC_ANDROID.md`, ADR-0003, kanıt videosu, 'policy unclear' ise `blocked` issue.
+### Başlangıç durumu
 
-**Kabul:** Teknik olarak gözlenen davranış + politikaya uygunluk/kararsızlık belgeli. Yayın garanti edilmez; politika belirsizse GO verilmez.
+Son bilinen Android uzak commit dc09dd4; ilk commit a610e22, Issue #1 kapalı, PR #2 kapalı. Native proje ve test henüz doğrulanmadı. Android geliştirme ertelendi; iOS öncelikli. Android başladığında A00.1 ile güncel kanıtları kontrol et.
 
-## A02 — Material 3 & ortak UI tasarımının native implementasyonu
+### Kapsam ve güvenlik
 
-**Amaç:** Ortak brand diliyle Android'e doğal bir arayüz kurmak.
+Local-first, hesapsız MVP; VDS zorunlu değil. Acil arama, alarm ve cihaz sahibi kontrolü korunur. Public repo: anahtar, token, kişisel veri ve imzalama dosyaları yok.
 
-**Uygulama:** Compose Material3 theme, semantics, navigation, mode cards, schedule editor, permission rationale, banner, active session, loading/empty/error states; light/dark ve Dynamic Color kararı; ekranların Figma çizimine referanslarla karşılaştırılması.
+### Yeni sohbet devri
 
-**Öğren:** composable vs View, recomposition, state hoisting, `remember`, lifecycle-aware state, Navigation, modifiers, previews.
+Onaylı kurallar, roadmap, PROJECT_STATE, SESSION_LOG, git status -sb, git log -1 ve varsa yerel diff özeti. Aktif alt faz, tamamlanan test, engel ve tek sonraki görev yaz. GitHub yerel değişiklikleri göstermez.
 
-**Test:** UI screenshot/smoke, TalkBack, font scale 200%, landscape, touch targets (en az 48dp hedef), contrast.
+## A00 | Geliştirme ortamı ve Kotlin temelleri
 
-**GitHub:** `feat/android-ui-foundation`, screenshot + design-review PR.
+Ön koşul: Mevcut repo ve çalışma kuralları
 
-**Kabul:** Sahte verilerle iki modun konfigürasyon akışı uygulanabilir; hiçbir sistem izni otomatik verilmiş gibi gösterilmez.
+Öğrenilecekler: Android Studio, Gradle, Kotlin, Compose
 
-## A03 — Domain modelleri ve zamanlama kuralları
+### A00.1 Mevcut durumu doğrula
 
-**Amaç:** Gece takvimini Android servislerinden bağımsız hesaplamak.
+Repo kökünde git status -sb, git log -1 --oneline ve gh issue list çalıştır. Mevcut dosyaları koru; eski roadmap ile yeni kimlikleri eşleştir. Android Studio ve JDK uyumunu kontrol et.
 
-**Uygulama:** `Routine`, `Session`, `Mode`, `SessionOutcome`, `AllowedApps`, `ExitAttempt`; LocalTime ve ZoneId ile gece yarısı ve gün tekrarı; `Clock` injection; duplicate session/idempotency; paylaşılan davranış testleri iOS ile eşlenir.
+### A00.2 Native proje oluştur
 
-**Öğren:** Kotlin data/sealed class, interfaces, coroutines temelleri, java.time API compatibility, pure functions, parameterized JUnit tests.
+Empty Activity / Compose şablonu kullan; mevcut repo içinde oluştur, ikinci Git deposu açma. Application ID, namespace, minSdk ve targetSdk kararlarını kaydet; sürümleri resmi uyumluluk tablosundan doğrula.
 
-**Test:** Gün değişimi, DST ileri/geri, timezone, 00:00–08:00, hafta sonu, boş/gün eşitliği, çakışma, duplicate callbacks.
+### A00.3 İlk cihaz çalıştırması
 
-**GitHub:** `feat/android-domain`, unit test CI checkpoint, PR.
+USB debugging ile gerçek Android cihazı bağla veya AVD oluştur. adb devices, Run ve Logcat ile ilk ekranı doğrula; cihaz ve OS bilgisini kaydet.
 
-**Kabul:** Zaman motoru tüm sınır testlerinden geçer; hem platformun gereksinimleri hem ortak ürün kuralı belgeli.
+### A00.4 Kotlin ve Compose temelleri
 
-## A04 — İzin yönetimi ve uygulama seçimi
+val/var, null safety, data class, sealed interface, lambda ve collection işlemlerini küçük örneklerle öğren. @Composable, Column, Text, Button, remember ve state ile Night Focus deneme ekranı yap.
 
-**Amaç:** Kullanıcının neye izin verdiğini görerek karar vermesi.
+### A00.5 İlk test ve debug
 
-**Uygulama:** Usage access açıklama ve sistem ayarına yönlendirme; izin dönüşü state refresh; `PackageManager` görünür uygulamalarının izinli/belirli kapsamda listelenmesi; `QUERY_ALL_PACKAGES` gerekirse Play politikasına göre ayrı değerlendirme, varsayılan istememe; uygulama seçme + güvenli paket saklama.
+JUnit ile basit saf Kotlin fonksiyonunu test et; breakpoint ve Logcat kullan. Gradle wrapper ile build ve test komutlarını README’ye ekle.
 
-**Öğren:** intents, special permissions vs runtime permissions, lifecycle callbacks, state flows, package visibility restrictions.
+### Kabul kriteri / Definition of Done
 
-**Test:** İlk izin, reddetme, kaldırma, cancel, paket uninstall/reinstall, izinli app listesinin güncelliği.
+Gerçek cihaz veya AVD üzerinde ilk açılış, başarılı debug build ve birim testi; repo içinde native proje.
 
-**GitHub:** `feat/android-permission-picker`, PR'de izin gerekçesi / privacy açıklaması.
+### Mülakat hazırlığı
 
-**Kabul:** İzin yokken gerçek engelleme varmış gibi gösterilmez; yeni uygulama/kurulum durumları dürüstçe ele alınır.
+val ile var farkı; null safety nasıl çalışır; Gradle ne yapar?
 
-## A05 — Kullanım olayı / engelleme stratejisi
+### GitHub kapanışı
 
-**Amaç:** Sistem tarafından izin verilen kullanıcı kontrollü bir müdahaleyi değerlendirmek.
+İlk native kod PR’ı; mevcut Android geçmişini koru. Ortak ana faz kapanış protokolünü uygula.
 
-**Uygulama:** `ForegroundAppObserver` arayüzü; izinli olayların saptanması, aktif rutinle eşleştirme, engelleme gösterimi POC; platforma uygun başarısızlık davranışı; kullanıcı ayarlarını bloke etmeme. Accessibility tabanlı yöntem politika gözden geçirmesi geçmezse production app'den çıkarılır; uygulamaya erişimi zorla kesen gizli servis geliştirilmez.
+## A01 | Teknik fizibilite ve politika kapısı
 
-**Öğren:** service lifecycle, event deduplication/debounce, coroutine cancellation, notification behavior, policy-driven architecture.
+Ön koşul: A00 tamamlandı
 
-**Test:** gecikme, foreground değişimi, ekran aç-kapa, recents, oyun, web, sistem uygulamaları, pil / servis sonlandırma, overlay davranışı.
+Öğrenilecekler: UsageStatsManager, AccessibilityService, PackageManager, Android izinleri
 
-**GitHub:** `feat/android-enforcement` (yalnız G2 GO kararıyla), latency & policy ADR, demonstration PR.
+### A01.1 Politika araştırması
 
-**Kabul:** Uyumlu ve kullanıcı iznine dayanan yaklaşım kanıtlandı ya da MVP kısıtlaması açıkça revize edildi.
+Google Play Accessibility API, User Data, package visibility ve exact alarm kurallarını resmi belgelerden kontrol et. Night Focus erişilebilirlik aracı değil; isAccessibilityTool beyanını yanlış kullanma.
 
-## A06 — Zamanlayıcı, izinler ve cihaz yeniden başlatma
+### A01.2 Kullanım erişimi prototipi
 
-**Amaç:** Kullanıcının belirlediği saatte güvenilir davranış için platform mekanizmalarını doğru seçmek.
+UsageStatsManager ve özel kullanım erişimi ayarlarıyla seçilen uygulamanın kullanım olaylarını incele. Bu API tek başına engelleme sağlamaz; gecikme ve veri eksikliği ölç.
 
-**Uygulama:** schedule coordinator; AlarmManager inexact / exact tradeoff; yalnız gerekiyorsa `SCHEDULE_EXACT_ALARM` ve sistem ayarları; `WorkManager` yalnız ertelenebilir iş için; `BOOT_COMPLETED` alıcısı ve sistem ayarı değişimiyle yeniden hesaplama; timezone/date/time broadcast olayları; doz, battery optimization ve OEM davranışını belgele.
+### A01.3 Engelleme prototipi
 
-**Öğren:** PendingIntent, BroadcastReceiver, Doze, power manager, scheduling correctness, idempotency.
+Politika izin veriyorsa açık kullanıcı onayıyla AccessibilityService üzerinden yalnızca zararsız test uygulamasında pencere olaylarını ve geri dönüş davranışını dene. İçerik okuma, gizli izleme ve otomatik ayar değişikliği yapma.
 
-**Test:** 2 dk sonra test, tam gece, reboot, Doze, battery saver, service killed, manual clock / timezone change, exact alarm izni yokken degradasyon.
+### A01.4 Sistem sınırları
 
-**GitHub:** `feat/android-scheduler`, cihaz matrisi sonuçları, ADR.
+Arama, alarm, acil erişim, Ayarlar, izin iptali, kaldırma, force-stop ve yeniden başlatma senaryolarını dene. Kiosk/device owner yetkisini sıradan tüketici cihazı için varsayma.
 
-**Kabul:** Elde edilen zaman doğruluğu ölçülmüş; çalışmayabilecek senaryolar ekranda ve belgede anlaşılır; 'her cihazda saniye kesinliği' vaadi yok.
+### A01.5 Zamanlama ve cihaz matrisi
 
-## A07 — Katı/Esnek mod ve taahhütlü erken çıkış
+AlarmManager, WorkManager ve arka plan sınırlarını karşılaştır; Doze ve üretici pil politikalarını gerçek cihazda dene. Exact alarm izni olmadan davranışı ölç.
 
-**Amaç:** Ürün davranışını tutarlı kılmak ve güvenli self-control etkileşimi eklemek.
+### A01.6 Go/no-go kararı
 
-**Uygulama:** Mode policies; strict allowlist / flexible selected blocklist; normal çıkış için 60 saniye, neden seçimi/yazma, ikinci onay; erişimi süratle geri yükleme; 'Completed / Early exit / Unverified' sonuçları; acil erişimin gecikmemesi; izin iptalini engellememe.
+Kanıtları cihaz/OS/izin bazında yaz. Güçlü engelleme politika veya cihaz nedeniyle uygun değilse dürüst, daha hafif hatırlatma/odak modu tasarla; kullanıcı onayı olmadan kapsamı değiştirme.
 
-**Öğren:** reducer/state machine, timer lifecycle, Compose dialogs, navigation back stack, cancellation, user agency.
+### Kabul kriteri / Definition of Done
 
-**Test:** erken çıkışın çift kaydı, bekleme süresinde app kill, acil erişim, geçersiz timer, cihazın back/home işlemleri, erişim restorasyonu.
+Fizibilite raporu, ölçülen sınırlamalar, güvenli çıkış ve onaylı ürün kapsamı; politika belirsizliği açıkça kayıtlı.
 
-**GitHub:** `feat/android-commitment`, security-check PR, screenshot/video.
+### Mülakat hazırlığı
 
-**Kabul:** Normal çıkış dikkatli ama açık; ceza yalnız gönüllü erken bitişe uygulanır; gerçek kilit illüzyonu yok.
+UsageStats ile AccessibilityService farkı; Doze nedir; neden kiosk kullanmıyoruz?
 
-## A08 — Kalıcılık ve geçmiş
+### GitHub kapanışı
 
-**Amaç:** Oturumlar, tercihler ve istatistikleri güvenli ve yerel saklamak.
+Spike PR; DECISIONS ve TEST_MATRIX güncelle. Ortak ana faz kapanış protokolünü uygula.
 
-**Uygulama:** DataStore ayarlar/rutin için basit seçenek; Room oturum geçmişi gerekirse; versioned schema / migration; repository interface; sanitize edilmiş local log; kullanıcı verileri sıfırla.
+## A02 | Ürün kapsamı ve ortak UI/UX
 
-**Öğren:** Room entities/DAO, Flow and repository, migrations, storage choice, privacy by design.
+Ön koşul: A01 kararları
 
-**Test:** reboot, database migration, app update, reinstall (data persistence varsayımları), corrupt data, local delete, başarı serisi, beklenmeyen servis durumu.
+Öğrenilecekler: Material 3, tasarım tokenları, erişilebilirlik
 
-**GitHub:** `feat/android-persistence`, data migration tests / PR.
+### A02.1 Tasarımı teslim al
 
-**Kabul:** Yerel veriler doğru geri yüklenir; 'doğrulanamadı' ayrı tutulur; veri silme çalışır.
+Codex çıktısını ekranlar ve bileşenler bazında incele; kaynak ve kullanım hakkını kontrol et. Onaylanmamış tasarımı nihai sayma.
 
-## A09 — Otomatik test, CI, pil ve erişilebilirlik
+### A02.2 Kullanıcı akışları
 
-**Amaç:** Geliştirme tamamlandıktan sonra da tekrarlanabilir kalite.
+Onboarding, izin reddi, rutin oluşturma, mod seçimi, aktif oturum, erken çıkış, geçmiş ve ayar akışlarını çiz.
 
-**Uygulama:** JUnit + coroutine test dispatcher + fake clock, repository integration tests, Compose UI test, instrumented tests, Android Lint, GitHub Actions Gradle build/test, Gradle cache, dependency security, StrictMode/Profiler/Battery Historian uygunluğu; gerçek cihaz smoke.
+### A02.3 Native tasarım sistemi
 
-**Öğren:** test pyramid, unit vs instrumented, Flows testing, GitHub Actions, artifacts, performance measurement.
+Material 3 renk, typography, spacing, shape ve dark/light tema tokenlarını tanımla. iOS ile ürün dili ortak, Android geri davranışı ve sistem çubukları native olsun.
 
-**Test:** A03 birim testleri, izin reddi UI, gerçek ekranın açılıp geri kapanması, accessibility TalkBack, fon, ANR/crash, battery.
+### A02.4 Erişilebilirlik
 
-**GitHub:** `ci/android-checks`, `ubuntu-latest` build, status check, protected `main` uygunsa, coverage raporu.
+TalkBack, font scaling, kontrast, 48dp dokunma alanı, edge-to-edge ve küçük ekranları kontrol et.
 
-**Kabul:** CI yeşil, kritik senaryolar gerçek cihazda tekrar geçti; engelleme özelliklerinin teknik ve politika riskleri kapatıldı veya açıkça scope'tan çıkarıldı.
+### A02.5 Tasarım onayı
 
-## A10 — Play Console test kanalları / beta
+Ekran durumlarını (boş, hata, yükleme, izin yok) ve MVP kapsamını kullanıcıyla onayla; design klasöründe referans sürümü kaydet.
 
-**Amaç:** Gerçek kullanıcı geri bildirimi, izin açıklamaları ve mağaza gereklilikleriyle uyumlu beta dağıtmak.
+### Kabul kriteri / Definition of Done
 
-**Uygulama:** package/application ID kalıcılığı, signing & upload key yedekleme politikası, AAB build, Play Console listing, internal testing, closed testing, content rating, Data Safety, privacy policy ve Accessibility declaration gerekiyorsa video/kanıt, ülke ve pricing seçimi. Yeni kişisel hesapta 12 tester / 14 gün şartı hesabın uygunluğuna göre doğrulanır.
+Onaylı ekran akışları, tokenlar, erişilebilirlik kontrolü ve tasarım referansı.
 
-**Öğren:** AAB vs APK, Play App Signing, release tracks, Data Safety, policy declaration, staged rollout.
+### Mülakat hazırlığı
 
-**Test:** Play üzerinden temiz indirme, permission setup, cihaz/üretici matrisi, beta crash ve geri bildirim, store review notları.
+dp ile sp farkı; MaterialTheme ne sağlar?
 
-**GitHub:** `v0.9.0-android-beta` gerçek beta build sonrası tag/Release, tester feedback issues, milestone.
+### GitHub kapanışı
 
-**Kabul:** Beta feedback toplanmış, blocker yok, test gereksinimleri belgelenmiş.
+Tasarım dokümanı PR; büyük görselleri ve lisansları kontrol et. Ortak ana faz kapanış protokolünü uygula.
 
-## A11 — Google Play Production yayını
+## A03 | Mimari ve uygulama iskeleti
 
-**Amaç:** Mağazada sürdürülebilir, şeffaf ve politika uyumlu sürüm.
+Ön koşul: A02 onayı
 
-**Uygulama:** current target API tekrar doğrula (26.11.2026 itibarıyla ≥36), accessibility / package visibility / exact alarm declarative izinleri sorgula; tüm ekran görüntüleri, privacy policy, e-posta ve support URL, yerelleştirme, versionCode ve release notes; staged rollout; red yanıt varsa karar kaydı ve rework.
+Öğrenilecekler: MVVM, UDF, Coroutines, Flow, DI
 
-**Öğren:** publishing checklist, review feedback, phased rollout, rollback/hotfix, quality SLIs.
+### A03.1 Katmanlar
 
-**Test:** release AAB smoke, fresh install, update, permissions revoke, erişim restorasyonu, test report; otomatik mağaza kabulü varsayılmaz.
+UI, domain ve data sorumluluklarını ayır; feature bazlı paket yapısı kur. Tek modülle başla, gereksiz modülerleşme yapma.
 
-**GitHub:** `release/android-1.0.0`, `v1.0.0-android` yalnız gerçek yayınla, milestone kapanışı, changelog.
+### A03.2 State yönetimi
 
-**Kabul:** Google Play'de uygulama canlı, listing linki ve üretim build numarası PROJECT_STATE içinde.
+Immutable UiState, StateFlow ve ViewModel ile tek yönlü veri akışı kur. collectAsStateWithLifecycle kullan; recomposition ile lifecycle farkını öğren.
 
-## A12 — Yayın sonrası operasyon
+### A03.3 Concurrency
 
-**Amaç:** OS / OEM kaynaklı problemleri düzenli takip etmek.
+suspend, structured concurrency, cancellation, dispatcher ve exception handling kavramlarını küçük veri yükleme örneğinde uygula.
 
-**Uygulama:** cihaz sürümü bazlı hata raporu; ANR/Crash triage; Android güncellemesi regresyonu; policy changes takibi; service arızası support guide; güvenlik düzeltmesi için patch release.
+### A03.4 Dependency injection
 
-**Öğren:** incident severity, postmortem, issue lifecycle, release versioning.
+Repository arayüzü ve fake implementasyon oluştur; constructor injection ile başla, Hilt ihtiyacını gerekçelendir.
 
-**GitHub:** `bug`, `priority:p0`, milestone Hotfix, release note ve PR test kanıtları.
+### A03.5 Navigasyon
 
-**Kabul:** Kullanıcı sorunu tekrar üretme ve güvenli fix süreci standarda bağlı.
+Navigation Compose ile rotalar, back stack ve saved state kur; izin ekranından dönüşü test et.
 
-## 4. Android cihaz & kalite test matrisi
+### Kabul kriteri / Definition of Done
 
-| Test ID | Senaryo | Beklenti |
-|---|---|---|
-| AND-T01 | Usage access reddi / geri alması | UI durumu güncel, gizli izleme yok |
-| AND-T02 | Uygulama seçimi / paket görünürlüğü | Gerçek izin sınırları belgeli |
-| AND-T03 | Foreground app olayı | Hedef uygulama tespit ölçümleri kaydedildi |
-| AND-T04 | Katı / Esnek mode | Yalnız izin verilen kapsamdaki kısıtlamalar |
-| AND-T05 | 00:00–08:00 | Gün değişimi ve program yorumlaması doğru |
-| AND-T06 | Doze / pil optimizasyonu | Gecikme ölçüldü, yanlış garanti yok |
-| AND-T07 | Boot / force stop / servis öldürme | Beklenen recovery ve başarısızlık UX'i |
-| AND-T08 | Alarm permission denied | Uygulama kısıtları bildirir, çökmüyor |
-| AND-T09 | Acil arama / alarm / sistem ayarı | Hiçbiri engellenmez |
-| AND-T10 | 60s çıkış / iki kere onay | Tek sonuç kaydı, güvenli çıkış |
-| AND-T11 | TalkBack / font 200% | Erişilebilir kullanıcı akışı |
-| AND-T12 | API 36 / önceki supported SDK | Uyumlu build ve davranışlar |
-| AND-T13 | Google Play beta on-device | Mağazadan kurulum, izin politikası test |
-| AND-T14 | Upgrade / migration / data deletion | Veri tutarlı ve silinebilir |
+Fake veriyle çalışan navigasyon, test edilebilir ViewModel ve katman sınırları.
 
-Cihaz matrisi: Fiziksel Google Pixel veya eşdeğer stock Android, mümkünse ayrıca Samsung/Xiaomi gibi OEM varyantları; model/OS **bilinmiyor, henüz seçilmedi**. Emulator testleri sistem politikası / OEM etkileri için tek başına yeterli değil.
+### Mülakat hazırlığı
 
-## 5. Android risk ve azaltma tablosu
+StateFlow ve SharedFlow farkı; ViewModel neyi saklar; DI neden kullanılır?
 
-| Kod | Risk | Önlem |
-|---|---|---|
-| AR-01 | AccessibilityService kullanımının Play tarafından reddi | Erken policy spike, açıklama/rıza, uygun değilse enforcement'ı geri çekme |
-| AR-02 | Background / OEM öldürme, gecikme | Gerçek cihaz matrisi, alarm fallback ve dürüst UX |
-| AR-03 | Exact alarm izni reddi | Kullanıcıya degrade edilen davranışı açıkla; WorkManager'ı exact sanma |
-| AR-04 | QUERY_ALL_PACKAGES politika riski | Minimum package visibility, açıklama ve beyandan kaçınma değil, doğru beyan |
-| AR-05 | Battery drain / ANR | Event frequency sınırlama, lifecycle takibi, profiler |
-| AR-06 | Cihazın sistem kullanımını yanlışlıkla engelleme | Emergency / Phone / Settings güvenliği, kill switch, release blocker |
-| AR-07 | Yeni account closed testing | Tester bulunabilirliği ve 14 gün şartını erkenden planla |
+### GitHub kapanışı
 
-## 6. Her fazın GitHub kapanış ve öğrenme standardı
+Mimari karar ve iskelet PR. Ortak ana faz kapanış protokolünü uygula.
 
-- [ ] İlgili `AND-xxx` issue ve kabul ölçütleri.
-- [ ] Kısa branch + anlamlı Conventional Commits (`feat`, `fix`, `docs`, `test`).
-- [ ] Öğrenilen Kotlin/Android kavramını geliştirici kendi sözleriyle açıklayabiliyor.
-- [ ] `gradlew.bat testDebugUnitTest` ya da uygun Gradle görevi ve gerçek cihaz smoke çıktısı.
-- [ ] Permission/policy riskleri ve alternatifler PR'de.
-- [ ] PR review, merge, proje board güncelleme.
-- [ ] `PROJECT_STATE.md`, `SESSION_LOG.md`, `LEARNING_LOG.md` güncel.
+## A04 | Yerel veri ve gece planlama
 
-**İlk Android görevi:** `AND-001 — Compose proje oluşturma ve ilk Gradle build`; ancak önce ayrı Android reposu kurulacak, mevcut Codex tasarımı incelenecek.
+Ön koşul: A03
 
-## 7. Resmî kaynaklar (26.11.2026)
+Öğrenilecekler: Room, DataStore, java.time
 
-- https://developer.android.com/reference/android/app/usage/UsageStatsManager
-- https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
-- https://developer.android.com/guide/topics/ui/accessibility/service
-- https://developer.android.com/training/package-visibility/declaring
-- https://developer.android.com/develop/background-work/services/alarms
-- https://developer.android.com/reference/androidx/work/PeriodicWorkRequest
-- https://support.google.com/googleplay/android-developer/answer/18265346
-- https://support.google.com/googleplay/android-developer/answer/11150561
-- https://support.google.com/googleplay/android-developer/answer/11926878
-- https://support.google.com/googleplay/android-developer/answer/14151465
+### A04.1 Veri modeli
 
-*Bu konular hızlı değişir; A01, A10 ve A11'de yeniden resmî kontrol gerekir.*
+Routine, FocusSession, Mode, SessionOutcome ve izin durumlarını tanımla; kişisel uygulama listesini gereksiz toplamadan sakla.
+
+### A04.2 Room
+
+Entity, DAO, database ve repository oluştur; Flow sorguları ve transaction öğren. Şema sürümü ve migration testi planla.
+
+### A04.3 DataStore
+
+Tema, onboarding ve kullanıcı tercihlerini DataStore ile sakla; oturum geçmişini Room’da tut.
+
+### A04.4 Zaman hesapları
+
+Gece yarısını aşan aralıklar, gün seçimi, saat dilimi, yaz saati ve cihaz saat değişikliğini Clock bağımlılığıyla test et.
+
+### A04.5 Dayanıklılık
+
+Process death ve yeniden açılışta oturum durumunu yeniden hesapla; veri silme ve migration davranışını doğrula.
+
+### Kabul kriteri / Definition of Done
+
+Kalıcı rutin ve oturum verisi; sınır zaman testleri ve migration kanıtı.
+
+### Mülakat hazırlığı
+
+Room ve DataStore farkı; transaction nedir; Clock neden enjekte edilir?
+
+### GitHub kapanışı
+
+Veri katmanı PR; gerçek kullanıcı verisi commit edilmez. Ortak ana faz kapanış protokolünü uygula.
+
+## A05 | İzinler ve kısıtlama motoru
+
+Ön koşul: A01 go kararı ve A04
+
+Öğrenilecekler: Android service, AlarmManager, lifecycle
+
+### A05.1 İzin koordinasyonu
+
+İzinleri ayrı durum modeliyle izle; açıklama ve açık onaydan sonra sistem ayarına yönlendir. İzin iptalini uygulama dönüşünde kontrol et.
+
+### A05.2 Uygulama seçimi
+
+Launcher uygulamalarını görünürlük kurallarına uygun listele; QUERY_ALL_PACKAGES kullanımını varsayma. Sistem ve acil erişim uygulamalarını koru.
+
+### A05.3 Mod motoru
+
+Esnek Mod seçili uygulamaları, Katı Mod yalnızca kanıtlanan güvenli kapsamı hedeflesin. Saf policy fonksiyonu ve platform adaptörü ayır.
+
+### A05.4 Zamanlayıcı
+
+Uygun AlarmManager veya alternatif mekanizmayı kullan; WorkManager kesin zaman garantisi vermez. İzin yoksa gecikme ihtimalini kullanıcıya açıkla.
+
+### A05.5 Oturum yaşam döngüsü
+
+Başlatma, bitiş, reboot, saat değişimi, izin iptali ve process death durumlarında idempotent yeniden hesaplama yap; gerekiyorsa receiver kullan.
+
+### A05.6 Güvenli hata davranışı
+
+Engelleme hatasında cihazı kilitleme; acil çıkış her zaman erişilebilir olsun. Foreground service yalnız gerekliyse ve uygun tip/politika ile kullan.
+
+### Kabul kriteri / Definition of Done
+
+Gerçek cihazda iki modun doğrulanmış kapsamı, zamanlama ve güvenli çıkış testleri.
+
+### Mülakat hazırlığı
+
+Service ile Activity farkı; exact alarm ne zaman gerekir; idempotency nedir?
+
+### GitHub kapanışı
+
+Motor PR; izin ve cihaz test kanıtları. Ortak ana faz kapanış protokolünü uygula.
+
+## A06 | Native kullanıcı ekranları
+
+Ön koşul: A02–A05
+
+Öğrenilecekler: Compose, Material 3, Navigation
+
+### A06.1 Onboarding
+
+Ürün sınırlarını ve izin gerekçelerini açıkla; reddetme ve tekrar deneme akışını uygula.
+
+### A06.2 Ana ekran
+
+Sıradaki rutin, aktif durum ve hızlı başlatma bileşenlerini ViewModel state ile bağla.
+
+### A06.3 Rutin düzenleme
+
+Saat seçici, gün seçimi, mod ve uygulama seçimini doğrula; hatalı aralıkları anlaşılır göster.
+
+### A06.4 Aktif oturum
+
+Kalan süreyi gerçek zaman kaynağından türet; ekran yeniden oluşunca doğru göster. Güvenli çıkışa erişim sağla.
+
+### A06.5 Ayarlar ve yerelleştirme
+
+Tema, dil, izin durumu, veri silme ve yardım ekranları; string resources, Türkçe/İngilizce, TalkBack ve büyük yazı testleri.
+
+### Kabul kriteri / Definition of Done
+
+Onaylı temel ekranlar, gerçek state bağlantıları ve erişilebilirlik kontrolleri.
+
+### Mülakat hazırlığı
+
+Recomposition nedir; state hoisting neden önemlidir; string resources neden kullanılır?
+
+### GitHub kapanışı
+
+UI PR; ekran görüntülerini kişisel veri olmadan ekle. Ortak ana faz kapanış protokolünü uygula.
+
+## A07 | Erken çıkış ve istatistikler
+
+Ön koşul: A05–A06
+
+Öğrenilecekler: Domain state machine, Room, Compose
+
+### A07.1 Çıkış kuralları
+
+Normal çıkış için önerilen 60 saniye düşünme ve bilinçli onayı kullanıcıyla kesinleştir. Acil çıkış geciktirilmez; OS kontrolü engellenmez.
+
+### A07.2 Durum makinesi
+
+Scheduled, Active, Completed, EarlyExit ve Interrupted durumlarını tanımla; geçişleri ve tekrar çağrıları test et.
+
+### A07.3 Başarı serisi
+
+Tamamlanan rutin ve erken çıkış etkisini açık kurallarla hesapla; izin iptalini başarı olarak sayma. Para cezası veya utandırma yok.
+
+### A07.4 Geçmiş ve özet
+
+Oturum süresi, tamamlanma ve kesinti nedenlerini yerel göster; gerçek ölçülmeyen ekran süresini tahmin diye sunma.
+
+### A07.5 Bildirimler
+
+İsteğe bağlı rutin hatırlatmaları, notification channel ve gerekli runtime izni; izin reddinde uygulama çalışmaya devam etsin.
+
+### Kabul kriteri / Definition of Done
+
+Erken çıkış ve acil erişim testleri; doğru geçmiş ve seri hesapları.
+
+### Mülakat hazırlığı
+
+State machine neden kullanılır; notification channel nedir?
+
+### GitHub kapanışı
+
+Davranış ve istatistik PR. Ortak ana faz kapanış protokolünü uygula.
+
+## A08 | Test, kalite ve otomasyon
+
+Ön koşul: A07
+
+Öğrenilecekler: JUnit, Compose UI Test, Gradle, GitHub Actions
+
+### A08.1 Unit test
+
+Zaman aralığı, policy, seri, state transition ve ViewModel testlerini fake bağımlılıklarla yaz.
+
+### A08.2 Integration test
+
+Room migration, repository ve izin adaptörlerini test et; platform davranışını cihaz testinden ayır.
+
+### A08.3 UI test
+
+Onboarding, rutin oluşturma, izin reddi ve erken çıkış akışlarını Compose semantics ile test et.
+
+### A08.4 Cihaz matrisi
+
+En az mevcut gerçek cihaz ve farklı API seviyesinde AVD; mümkünse farklı üretici. Doze, reboot, process death, erişilebilirlik ve alarm testleri.
+
+### A08.5 Performans
+
+Android Studio Profiler, ANR, jank, bellek ve pil kullanımını incele; gereksiz polling ve servisleri azalt.
+
+### A08.6 CI ve güvenlik
+
+GitHub Actions ile Gradle build, lint ve unit test; uygun runner ile cihaz testleri. Secrets, bağımlılık taraması ve branch koruma ayarlarını öğren.
+
+### Kabul kriteri / Definition of Done
+
+Kritik testler başarılı, CI yeşil, açık kritik hata yok; cihaz matrisi ve sınırlamalar kayıtlı.
+
+### Mülakat hazırlığı
+
+Unit/integration/UI farkı; ANR nedir; CI neden kullanılır?
+
+### GitHub kapanışı
+
+Kalite PR; Actions ve test raporları. Ortak ana faz kapanış protokolünü uygula.
+
+## A09 | Google Play dağıtım ve beta
+
+Ön koşul: A08
+
+Öğrenilecekler: AAB, signing, Play Console
+
+### A09.1 Hesap ve gereksinimler
+
+Play Console hesap türü, kimlik doğrulama, cihaz doğrulama, güncel target API ve üretim erişimi koşullarını resmi kaynaklardan kontrol et.
+
+### A09.2 Release build
+
+versionCode/versionName, release variant, R8 ve mapping dosyası; imzalı AAB oluştur. Upload key ve Play App Signing farkını öğren; anahtarı güvenli yedekle.
+
+### A09.3 Mağaza ve gizlilik
+
+Açıklama, ikon, ekran görüntüleri, içerik derecelendirme, Data safety, gizlilik politikası ve destek adresi; gerçek veri davranışıyla eşleştir.
+
+### A09.4 İzin beyanları
+
+AccessibilityService ve varsa diğer hassas izinler için gereken beyan, açıklama ve inceleme materyalini hazırla; onayı garanti sayma.
+
+### A09.5 Beta test
+
+Internal testing ardından gerekiyorsa closed testing; hesap türüne bağlı güncel tester/süre şartlarını doğrula. Pre-launch report ve geri bildirimleri değerlendir.
+
+### A09.6 Release candidate
+
+Release AAB’yi gerçek cihazda test et; kritik hata ve politika engeli varsa üretime geçme.
+
+### Kabul kriteri / Definition of Done
+
+İmzalı AAB, beta test kanıtı, doğru beyanlar ve üretim başvurusu için uygunluk.
+
+### Mülakat hazırlığı
+
+AAB/APK farkı; upload key ile app signing key farkı; R8 ne yapar?
+
+### GitHub kapanışı
+
+Release candidate PR ve rc etiketi; gizli anahtar yok. Ortak ana faz kapanış protokolünü uygula.
+
+## A10 | Google Play canlı yayın ve bakım
+
+Ön koşul: A09 ve üretim erişimi
+
+Öğrenilecekler: Production rollout, Android vitals, sürümleme
+
+### A10.1 Üretim başvurusu
+
+Production release oluştur; ülke, fiyat ve dağıtım seçeneklerini kullanıcıyla onayla. İnceleme notları ve gerekli test erişimini sağla.
+
+### A10.2 İnceleme ve düzeltme
+
+Ret veya politika uyarısı gelirse nedeni kaydet; uygun çözümü issue ile geliştir, yeniden test et ve gönder.
+
+### A10.3 Canlı doğrulama
+
+Onay ve gerçek mağaza erişimini ayrı doğrula; Play üzerinden yükleme, izin ve temel akışları test et. Uygunsa kademeli rollout kullan.
+
+### A10.4 Bakım
+
+Android vitals, crash/ANR, yorumlar ve destek taleplerini takip et; gizlilik odaklı hata teşhisi, hotfix ve yeni versionCode ile yayın.
+
+### A10.5 Portföy ve mülakat
+
+README mimari diyagramı, demo, test sonuçları ve teknik kararlar; Kotlin, Compose, concurrency, izinler ve yayın deneyimini sözlü anlat.
+
+### Kabul kriteri / Definition of Done
+
+Gerçek Play Store bağlantısı ve canlı cihaz testi; bakım planı ve portföy. Onay bekliyorsa BLOCKED/IN_PROGRESS.
+
+### Mülakat hazırlığı
+
+Rollout nedir; crash ile ANR farkı; bu projede en önemli trade-off neydi?
+
+### GitHub kapanışı
+
+v1.0.0 etiketi, GitHub Release ve kapanış kayıtları. Ortak ana faz kapanış protokolünü uygula.
+
+## Resmi kaynaklar ve devir şablonu
+
+Aşağıdaki resmi belgeler ilgili fazda güncel olarak okunacaktır. Bu plan güncel mağaza onayı veya izin uygunluğu garantisi vermez.
+
+https://developer.android.com/develop/ui/compose
+
+https://developer.android.com/topic/architecture
+
+https://developer.android.com/develop/background-work
+
+https://developer.android.com/guide/topics/ui/accessibility/service
+
+https://developer.android.com/training/package-visibility
+
+https://developer.android.com/studio/publish
+
+https://support.google.com/googleplay/android-developer/
+
+https://docs.github.com/en/actions
+
+### Yeni sohbet için kayıt
+
+Platform: Android | Aktif faz/alt faz: ... | Durum: ... | Branch/Issue: ... | Son uzak ve yerel commit: ... | Değişen dosyalar: ... | Test sonucu: ... | Engel: ... | Tek sonraki görev: ...
+
+Asistan önce bu kaydı ve ilgili fazı okur; tamamlanan işleri tekrar yaptırmaz. Her ana fazda öğrenilen kavramlar ve mülakat cevapları LEARNING_LOG içinde saklanır.

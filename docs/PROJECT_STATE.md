@@ -1,51 +1,82 @@
-# PROJECT_STATE — Night Focus ANDROID
+# PROJECT_STATE — Night Focus Android
 
-**Last checked:** 2026-11-27
-**GitHub user:** `yigityvz` (verified through connected GitHub tool)
-**Verified repository:** `https://github.com/yigityvz/night-focus-android` — PUBLIC, default branch `main`, size 0, verified 2026-11-27
-**Active phase:** A00 / repository bootstrap — IN PROGRESS
-**Active issue:** `SETUP-ANDROID-001` (planned; issue not created, connector write returned 403)
-**Next single action:** Create the first local commit from this starter folder and push to `https://github.com/yigityvz/night-focus-android`; verify it on GitHub.
+**Last checked:** 2026-12-22
+**Repository:** https://github.com/yigityvz/night-focus-android
+**Visibility:** PUBLIC
+**Default branch:** main
+**Working agreement:** v2.0 — APPROVED
+**Roadmap:** v2.0 — APPROVED
+**Current stage:** Preparation documentation
+**Development status:** DEFERRED — iOS first
+**Development entry point:** A00.1 — NOT STARTED
 
 ## Evidence register
 
-| Area | Status | Evidence |
-|---|---|---|
-| Product concept | DECIDED | Strict + Flexible Mode; local-first, emergency-safe |
-| Native platform | DECIDED | Kotlin + Jetpack Compose |
-| Teaching approach | DECIDED | ChatGPT teaches; no Codex app code |
-| Separate repos | DECIDED | One iOS and one Android repo instead of previous monorepo |
-| UI/UX in Codex | REPORTED CREATED, NOT REVIEWED | User said design created; no design output/link examined or committed |
-| Design approval | PENDING | Need screenshots/Figma link/assets; verify flows, accessibility and platform constraints |
-| GitHub repo | CREATED / PUBLIC | Verified https://github.com/yigityvz/night-focus-android via linked GitHub connector on 2026-11-27; no files/commits visible yet |
-| Native project | NOT STARTED | No Xcode/Gradle project committed |
-| UsageStatsManager and a Play-policy-compliant restriction feasibility PoC on a physical Android phone | NOT TESTED | No real-device result |
-| Unit/UI/integration tests | NOT STARTED | No builds/tests yet |
-| Store submission | NOT STARTED | No TestFlight/Play submission |
+| Area | Status |
+|---|---|
+| Product concept | DECIDED |
+| Kotlin + Jetpack Compose | DECIDED |
+| Separate native repositories | DECIDED |
+| Educational development workflow | APPROVED |
+| Working agreement v2.0 | APPROVED |
+| Android roadmap v2.0 | APPROVED |
+| GitHub repository | CREATED / PUBLIC |
+| Initial repository commit | VERIFIED |
+| Previous setup PR #2 | MERGED |
+| Previous setup issue #1 | CLOSED |
+| Native Android project | NOT STARTED |
+| Codex UI/UX designs | REPORTED CREATED / NOT REVIEWED |
+| Restriction feasibility | NOT TESTED |
+| Automated tests | NOT STARTED |
+| Play Store distribution | NOT STARTED |
 
-## Current Git/GitHub evidence
+## Git/GitHub evidence
 
-- Default branch: `main` (verified)
-- Last commit SHA: N/A
-- Open issue: N/A
-- Open PR: N/A
-- CI run URL: N/A
-- App version/build: N/A
-- Physical test device and OS version: not confirmed
+- Initial commit: a610e22
+- Last verified pre-preparation commit: dc09dd4
+- Verification date: 2026-12-22
+- Preparation branch: docs/preparation-v2
+- Previous issue: #1 — CLOSED
+- Previous PR: #2 — MERGED
+- Development branch: not created
+- Build and test evidence: none
 
-## Accepted / proposed decisions
+## Accepted decisions
 
-**Accepted:** distinct repositories; native app code authored with educational ChatGPT support; Codex only design; GitHub per phase; Strict + Flexible; local-first; emergency-safe non-coercive exit.
+- iOS development first; Android development later.
+- Native Kotlin and Jetpack Compose application.
+- Local-first MVP.
+- Strict and Flexible modes.
+- Emergency access and safe device-owner exit.
+- ChatGPT provides educational coding guidance.
+- User writes and executes application code.
+- Codex is reserved for UI/UX design.
+- Push, PR and merge only at main phase completion.
+- Local checkpoints are allowed during subphases.
 
-**Proposed / validation pending:** 60-second reflection exit, streak response, design style, final minimum OS, and exact blocking mechanisms. Treat platform feasibility as unverified.
+## Pending validation
 
-## Next 3 actions
+- Android Studio environment and physical test device.
+- Minimum supported Android version.
+- UsageStatsManager feasibility.
+- Google Play policy-compliant restriction mechanisms.
+- AccessibilityService eligibility if considered.
+- Existing UI/UX design review.
+- Early-exit and streak rules.
+- Play Store distribution requirements.
 
-1. SETUP-ANDROID-002: Update project state and session log.
-   Review changes through Pull Request #1 (issue reference).
-2. DES-ANDROID-001: Review and approve Codex UI/UX designs.
-3. AND-001: Create Android Studio project and verify first build.
+## Next single action
 
-## Update rule before every handoff
+After preparation is merged, defer Android development
+until the agreed iOS-first workflow permits Android work.
 
-Update **last checked**, active phase, issue, branch, real commit SHA, tests (with outcome), blockers and **one next action**. Add an append-only entry in `SESSION_LOG.md`. All statuses must be backed by GitHub or test evidence.
+Start Android development at A00.1.
+
+## Handoff rules
+
+Follow WORKING_AGREEMENT.md and ROADMAP.md.
+Record active phase, branch, issue, commit, local changes,
+tests, learning outcomes, blockers and next action.
+
+Never mark an unverified task as completed.
+Append session history to SESSION_LOG.md.
